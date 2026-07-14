@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Presensi Deteksi Wajah AI</title>
+    <link rel="icon" type="image/png" href="favicon.png">
+    <link rel="stylesheet" href="style.css">
+    <script src="/face-api/face-api.min.js"></script>
+</head>
+
+<body>
+
+    <header>
+        <div class="logo-container">
+            <div class="logo-icon">
+                <img src="favicon.png" alt="NetraLog Logo"
+                    style="width: 100%; height: 100%; object-fit: contain; border-radius: 10px;">
+            </div>
+            <div class="logo-text">
+                <h1>NetraLog</h1>
+                <span>Sistem Presensi Wajah Realtime</span>
+            </div>
+        </div>
+        <button class="btn-admin" id="btnAdminLogin">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
+            Login Admin
+        </button>
+    </header>
+
+    <main>
+        <div class="announcement-banner" id="globalAnnouncementBanner" style="display: none;">
+            <span class="announcement-label">Pengumuman:</span>
+            <div class="announcement-marquee">
+                <span id="announcementText"></span>
+            </div>
+        </div>
+        <!-- Left Section: Kamera -->
+        <section class="camera-section">
+            <div class="camera-wrapper">
+                <!-- Notification Banner (Over Camera Screen) -->
+                <div class="notification-bar" id="notificationBar">
+                    <div class="notification-icon">
+                        <svg id="notiIcon" viewBox="0 0 24 24">
+                            <!-- SVG paths will be injected dynamically by JS -->
+                        </svg>
+                    </div>
+                    <div class="notification-content">
+                        <div class="notification-title" id="notiTitle">Presensi Berhasil</div>
+                        <div class="notification-desc" id="notiDesc">Wajah Anda dikenali oleh sistem.</div>
+                    </div>
+                </div>
+
+                <!-- Video Stream -->
+                <video id="webcam" autoplay playsinline></video>
+
+                <!-- Canvas for Face Box Drawing -->
+                <canvas id="canvasOverlay"
+                    style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); pointer-events: none; z-index: 4; display: none;"></canvas>
+
+                <!-- Camera Scanner Overlay -->
+                <div class="scan-overlay" id="scanOverlay">
+                    <div class="scan-line"></div>
+                </div>
+
+                <!-- Camera Offline/Placeholder View -->
+                <div class="camera-placeholder" id="cameraPlaceholder">
+                    <div class="placeholder-icon">
+                        <svg viewBox="0 0 24 24">
+                            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z">
+                            </path>
+                            <circle cx="12" cy="13" r="4"></circle>
+                        </svg>
+                    </div>
+                    <h3>Kamera Belum Aktif</h3>
+                    <p>Klik tombol di bawah ini untuk mengaktifkan kamera dan mulai melakukan pemindaian wajah untuk
+                        presensi harian Anda.</p>
+                </div>
+            </div>
+
+            <!-- Controls -->
+            <div class="controls-container">
+                <button class="btn-primary" id="btnStartAttendance">
+                    <svg viewBox="0 0 24 24">
+                        <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z">
+                        </path>
+                        <circle cx="12" cy="13" r="4"></circle>
+                    </svg>
+                    Mulai Absen
+                </button>
+            </div>
+
+            <!-- Glass Card Note on the Left -->
+            <div class="glass-card note-card-left">
+                <div class="card-title">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+                        <path
+                            d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z">
+                        </path>
+                        <line x1="12" y1="9" x2="12" y2="13"></line>
+                        <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                    </svg>
+                    Catatan / Pesan Admin
+                </div>
+                <div class="note-card-body" id="noteCardBody">
+                    Belum ada data absensi terdeteksi.
+                </div>
+            </div>
+        </section>
+
+        <!-- Right Section: Info & Identitas -->
+        <section class="info-section">
+            <!-- Clock Card -->
+            <div class="glass-card clock-card">
+                <div class="live-badge">
+                    <div class="live-dot"></div>
+                    WAKTU SEKARANG
+                </div>
+                <div class="time-display" id="timeDisplay">
+                    00:00<span class="seconds">:00</span>
+                </div>
+                <div class="date-display" id="dateDisplay">
+                    Hari, Tanggal Bulan Tahun
+                </div>
+                <div class="info-alert">
+                    <svg viewBox="0 0 24 24">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="12" y1="12" x2="12" y2="16"></line>
+                        <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                    </svg>
+                    <p>Batas waktu masuk tepat waktu adalah pukul <strong>08:00:00 WIB</strong>. Lewat dari jam tersebut
+                        akan dicatat terlambat.</p>
+                </div>
+            </div>
+
+            <!-- Identity Card -->
+            <div class="glass-card identity-card">
+                <div class="card-title">
+                    <svg viewBox="0 0 24 24">
+                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                        <circle cx="12" cy="7" r="4"></circle>
+                    </svg>
+                    Informasi Karyawan Terdeteksi
+                </div>
+
+                <!-- Empty State -->
+                <div class="identity-empty" id="identityEmpty">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                        <circle cx="9" cy="7" r="4"></circle>
+                        <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                        <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                    </svg>
+                    <p>Menunggu pemindaian wajah...</p>
+                </div>
+
+                <!-- Identity Content (Initially Hidden) -->
+                <div class="identity-content" id="identityContent" style="display: none;">
+                    <div class="employee-avatar">
+                        <svg class="placeholder" viewBox="0 0 24 24">
+                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                            <circle cx="12" cy="7" r="4"></circle>
+                        </svg>
+                        <img id="employeeImg" src="" alt="Foto Karyawan">
+                    </div>
+                    <div class="employee-details">
+                        <div class="employee-name" id="employeeName">Budi Setiawan</div>
+                        <div class="employee-role" id="employeeRole">Software Engineer</div>
+                        <div class="employee-id" id="employeeId">ID Pegawai: 202604019</div>
+                    </div>
+                    <div class="status-badge" id="statusBadge">Tepat Waktu</div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Modal Admin Login -->
+    <div class="modal-overlay" id="modalAdmin">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h2>Login Administrator</h2>
+                <button class="btn-close" id="btnCloseModal">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <div class="modal-alert" id="modalAlert">Username atau password salah!</div>
+            <form id="adminLoginForm" onsubmit="return false;">
+                <div class="form-group">
+                    <label for="username">Username</label>
+                    <input type="text" id="username" class="form-input" placeholder="Masukkan username" required
+                        autocomplete="username">
+                </div>
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <input type="password" id="password" class="form-input" placeholder="Masukkan password" required
+                        autocomplete="current-password">
+                </div>
+                <button type="submit" class="btn-submit" id="btnSubmitLogin">Masuk</button>
+            </form>
+        </div>
+    </div>
+
+    <footer>
+        <p>&copy; 2026 NetraLog. Dibuat dengan cinta untuk efisiensi presensi.</p>
+    </footer>
+
+    <script src="app.js" type="module"></script>
+</body>
+
+</html>
